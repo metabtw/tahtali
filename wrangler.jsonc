@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tahtali",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat", "enable_nodejs_http_server_modules"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist",
+    "html_handling": "none",
+    "run_worker_first": ["/", "/api", "/api/*", "/media/*", "/admin", "/admin/*", "/siparis", "/siparis/*", "/urun/*", "/robots.txt"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SHOP", "class_name": "Shop" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shop"] }]
+}

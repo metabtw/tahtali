@@ -14,9 +14,17 @@ npm start
 
 Geliştirme için `npm run dev` kullanılır. `.env.example` dosyasındaki değişkenler isteğe bağlıdır. Canlı ortamda `PUBLIC_ORIGIN` mağazanın HTTPS adresi, `STORE_DIR` kalıcı depolama dizini olmalıdır. Uygulama SQLite veritabanını ve yüklenen medyayı bu dizinde tutar. Varsayılan dizin `.store` olup bu dizin düzenli olarak yedeklenmelidir. Birden fazla sunucu örneği gerekiyorsa depolama altyapısının yeniden yapılandırılması gerekir.
 
+## Cloudflare Workers
+
+Cloudflare Workers Builds’te kök dizin depo köküdür. Build command alanında `npm run build`, Deploy command alanında `npx wrangler deploy` kullanılır. `wrangler.jsonc` hem Vite çıktısını hem mağazanın API’sini yayınlar. İlk dağıtımda SQLite tabanlı Durable Object depolaması hazırlanır ve örnek katalog ilk istekte oluşturulur. Ürünler, siparişler, yönetici hesabı ve yüklemeler Cloudflare’da saklanır. Yerel Node.js kurulumu kendi `.store` dizinini kullanır.
+
+Cloudflare’da ilk yönetici hesabı için Worker’ın **Settings → Variables and Secrets** bölümüne `ADMIN_SETUP_KEY` adında bir **Secret** ekleyin. En az 32 rastgele URL uyumlu karakter kullanın. Mağaza adresinin sonuna `/admin#kurulum=` ve anahtarınızı ekleyerek kurulum formunu açın. Formda kendi e-posta adresinizi ve parolanızı belirledikten sonra `/admin` adresinden giriş yapabilirsiniz. Özel alan adı kullanıyorsanız `PUBLIC_ORIGIN` metin değişkenini o adresle güncelleyin.
+
+Worker’ı yerelde denemek için `npm run build` ardından `npx wrangler dev --local` çalıştırılır. Yerel kurulum anahtarı gerekiyorsa `.dev.vars` dosyasında belirtilebilir.
+
 ## Yönetim paneli
 
-İlk yönetici hesabı için `npm run admin:link` komutunun ürettiği kişisel kurulum bağlantısını açın ve kendi e-posta adresinizi ve parolanızı girin. Hesap oluşturulduktan sonra `/admin` adresinden giriş yapabilirsiniz.
+Node.js kurulumunda ilk yönetici hesabı için `npm run admin:link` komutunun ürettiği kişisel kurulum bağlantısını açın ve kendi e-posta adresinizi ve parolanızı girin. Hesap oluşturulduktan sonra `/admin` adresinden giriş yapabilirsiniz.
 
 - **Ürünler** bölümünde ürün ekleyebilir, düzenleyebilir, fotoğraf yükleyebilir, ürünü gizleyebilir veya silebilirsiniz.
 - **Siparişler** bölümünde siparişleri, ödeme ve teslimat durumunu ve kargo takip numarasını yönetebilirsiniz.
