@@ -30,7 +30,7 @@ Node.js kurulumunda ilk yönetici hesabı için `npm run admin:link` komutunun �
 - **Siparişler** bölümünde siparişleri, ödeme ve teslimat durumunu ve kargo takip numarasını yönetebilirsiniz.
 - **Mağaza ayarları** bölümünde iletişimi, kargo ücretini, satış koşullarını ve mağazadaki görselleri değiştirebilir, kendi MP4 tanıtım filminizi yükleyebilirsiniz.
 
-Önizleme üç örnek ürünle başlar. Önizleme siparişleri ödeme almaz, gönderim başlatmaz ve girilen müşteri iletişim bilgilerini saklamaz. Gerçek sipariş almak için örnek ürünleri doğrulayıp kaydedin veya gizleyin. Geçerli satıcı ve iletişim bilgilerini, satış koşullarını, kişisel veriler metnini ve banka bilgilerini eklediğinizde havale/EFT modunu açabilirsiniz. Kartlı ödeme için bir ödeme sağlayıcısı entegrasyonu gerekir.
+Yeni mağazada üç örnek haşhaş ezmesi ve 18 yeni katalog ürünü bulunur. Yeni katalog kayıtları mevcut mağazalara da bir kez eklenir. Önizleme siparişleri ödeme almaz, gönderim başlatmaz ve girilen müşteri iletişim bilgilerini saklamaz. Yeni katalog ürünleri fiyat ve stok bilgisi girilene kadar iletişim seçeneğiyle gösterilir. Satışa açmak için yönetim panelinde ürünü düzenleyin, satışa açma kutusunu işaretleyin, gramaj, fiyat, stok ve içeriği girip kaydedin. Gerçek sipariş almak için örnek ürünleri doğrulayıp kaydedin veya gizleyin. Geçerli satıcı ve iletişim bilgilerini, satış koşullarını, kişisel veriler metnini ve banka bilgilerini eklediğinizde havale/EFT modunu açabilirsiniz. Kartlı ödeme için bir ödeme sağlayıcısı entegrasyonu gerekir.
 
 ## Marka ve kaynaklar
 

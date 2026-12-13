@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { catalogAdditions } from './catalog.js'
 
 const schema = `
   CREATE TABLE IF NOT EXISTS settings (
@@ -80,13 +81,32 @@ const examples = [
 export function createStore(db, transaction) {
   db.exec(schema)
   transaction(() => {
-    if (db.prepare('SELECT id FROM settings WHERE id = 1').get()) return
-    db.prepare('INSERT INTO settings (id, value) VALUES (1, ?)').run(JSON.stringify(defaultSettings))
-    const insert = db.prepare(`
-      INSERT INTO products (id, slug, name, description, ingredients, category, weight, price, stock, image, visible, example, sort)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
-    `)
-    examples.forEach((p, i) => insert.run(randomBytes(8).toString('hex'), ...p, i))
+    if (!db.prepare('SELECT id FROM settings WHERE id = 1').get()) {
+      db.prepare('INSERT INTO settings (id, value) VALUES (1, ?)').run(JSON.stringify(defaultSettings))
+      const insert = db.prepare(`
+        INSERT INTO products (id, slug, name, description, ingredients, category, weight, price, stock, image, visible, example, sort)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)
+      `)
+      examples.forEach((p, i) => insert.run(randomBytes(8).toString('hex'), ...p, i))
+    }
+
+    // Keep the original positive price/weight constraints for existing purchases.
+    // Catalog-only entries have no public price or weight until an admin confirms them.
+    if (!db.prepare('PRAGMA table_info(products)').all().some(column => column.name === 'catalog_only')) {
+      db.exec('ALTER TABLE products ADD COLUMN catalog_only INTEGER NOT NULL DEFAULT 0')
+      const nameKey = name => name.trim().toLocaleLowerCase('tr-TR')
+      const existingNames = new Set(db.prepare('SELECT name FROM products').all().map(({ name }) => nameKey(name)))
+      const { next } = db.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM products').get()
+      const insert = db.prepare(`
+        INSERT INTO products (id, slug, name, category, description, ingredients, weight, price, stock, image, visible, sort, catalog_only)
+        VALUES (?, ?, ?, ?, ?, '', 1, 1, 0, ?, 1, ?, 1)
+        ON CONFLICT(slug) DO NOTHING
+      `)
+      catalogAdditions.forEach(([slug, name, category, description], i) => {
+        if (existingNames.has(nameKey(name))) return
+        insert.run(randomBytes(8).toString('hex'), slug, name, category, description, `/assets/katalog-${slug}.webp`, next + i)
+      })
+    }
   })
 
   function getSettings() {
@@ -104,7 +124,12 @@ export function createStore(db, transaction) {
       SELECT * FROM products WHERE archived = 0 ${admin ? '' : 'AND visible = 1'}
       ORDER BY sort, slug
     `).all()
-    return admin ? result : result.map(({ stock, archived, sort, ...product }) => ({ ...product, stock: Math.min(stock, 20) }))
+    return result.map(row => {
+      const product = row.catalog_only ? { ...row, price: null, weight: null, stock: 0 } : row
+      if (admin) return product
+      const { stock, archived, sort, ...publicProduct } = product
+      return { ...publicProduct, stock: Math.min(stock, 20) }
+    })
   }
 
   function hasAdmin() {
