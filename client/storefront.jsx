@@ -131,7 +131,7 @@ function Catalog({ products, settings, add, status, refresh }) {
 
   return <section id="urunler" className="catalog section-space shell" aria-labelledby="catalog-title">
     <div className="section-heading catalog-heading">
-      <h2 id="catalog-title">Tahtalı’nın kileri</h2>
+      <h2 id="catalog-title">Ürünlerimiz</h2>
       <p>Haşhaş ezmesinden köy bulguruna, kahvaltı ve mutfak için seçtiklerimiz.</p>
     </div>
     {options.length > 0 && <div className="catalog-toolbar">
