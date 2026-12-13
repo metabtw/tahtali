@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, CircleHelp,
-  Clock3, Instagram, Leaf, Mail, MapPin, Menu, Phone, Play, Search, ShoppingBag, Plus,
+  Clock3, Instagram, Wheat, Mail, MapPin, Menu, Phone, Play, Search, ShoppingBag, Plus,
 } from 'lucide-react'
 import { api, Brand, categoryNames, Dialog, MillMark, money, ProductImage,
   productUrl, Quantity, section, telLink, term } from './ui'
 import { Checkout } from './checkout'
+import { catalogGroups } from '../shared/categories.js'
 
 const cartKey = 'tahtali-sepet-v1'
 const defaultMap = 'https://www.google.com/maps/search/?api=1&query=Tahtal%C4%B1%20Ha%C5%9Fha%C5%9Fc%C4%B1l%C4%B1k%20U%C5%9Fak&query_place_id=ChIJk5_B05x_yBQRn32-WoFOPKE'
@@ -68,76 +69,85 @@ function Header({ count, settings, open }) {
 }
 
 function Hero({ play, image }) {
-  return <section id="ana-sayfa" className="hero" aria-labelledby="hero-title">
-    <picture className="hero-picture">
-      {!image && <source media="(max-width: 650px)" srcSet="/assets/tahtali-hero-mobile.webp" />}
-      <img src={image || '/assets/tahtali-hero.webp'} alt="" fetchPriority="high" />
-    </picture>
-    <div className="shell hero-inner">
-      <div className="hero-content">
-        <p className="eyebrow hero-eyebrow"><span /> UŞAK’TA 22 YILDIR</p>
-        <h1 id="hero-title">Taş değirmenden<br /><em>sofranıza.</em></h1>
-        <p className="hero-description">Haşhaşı geleneksel taş değirmende öğütüyor, katkısız ezmeler hazırlıyoruz.</p>
-        <div className="hero-actions">
-          <a className="button button-gold" href="#urunler">Ürünleri keşfet <ArrowRight size={17} /></a>
-          <button type="button" className="hero-play" onClick={play}><span><Play size={13} fill="currentColor" /></span>Hikâyemizi izle</button>
-        </div>
+  return <section id="ana-sayfa" className="hero shell" aria-labelledby="hero-title">
+    <div className="hero-content">
+      <p className="eyebrow hero-eyebrow"><span /> UŞAK’TA 22 YILDIR</p>
+      <h1 id="hero-title">Taş değirmenden <em>sofranıza.</em></h1>
+      <p className="hero-description">Uşak’ta öğüttüğümüz haşhaş ezmesi, kendi üretimimiz tahin ve mutfağınız için seçtiğimiz kiler ürünleri.</p>
+      <div className="hero-actions">
+        <a className="button button-gold" href="#urunler">Ürünleri keşfet <ArrowRight size={17} /></a>
+        <button type="button" className="hero-play" onClick={play}><span><Play size={12} fill="currentColor" /></span>Hikâyemizi izle</button>
       </div>
+    </div>
+    <div className="hero-picture">
+      <img src={image || '/assets/kiler-hero.webp'} alt="" fetchPriority="high" />
     </div>
   </section>
 }
 
 function Qualities() {
-  return <div className="qualities">
-    <div className="shell qualities-inner">
-      <div className="quality"><span className="quality-icon"><MillMark /></span><div><strong>Taş değirmende öğütüm</strong><small>Geleneksel üretim yöntemi</small></div></div>
-      <div className="quality"><span className="quality-icon"><Leaf size={23} strokeWidth={1.45} /></span><div><strong>Katkısız içerik</strong><small>Yalnızca haşhaş tohumu</small></div></div>
-      <div className="quality"><span className="quality-icon"><Clock3 size={23} strokeWidth={1.45} /></span><div><strong>22 yıllık tecrübe</strong><small>Uşak’ta üretim</small></div></div>
+  return <div className="shell qualities">
+    <div className="qualities-inner">
+      <div className="quality"><span className="quality-icon"><MillMark /></span><div><strong>Taş değirmen</strong><small>Geleneksel haşhaş öğütümü</small></div></div>
+      <div className="quality"><span className="quality-icon"><Wheat size={22} strokeWidth={1.45} /></span><div><strong>Hamur işleri için</strong><small>Tane haşhaş ve susam</small></div></div>
+      <div className="quality"><span className="quality-icon"><Clock3 size={22} strokeWidth={1.45} /></span><div><strong>22 yıllık tecrübe</strong><small>Uşak’ta üretim</small></div></div>
     </div>
   </div>
 }
 
 function ProductCard({ product, add, ordering }) {
-  const soldOut = product.stock === 0
+  const catalogOnly = Boolean(product.catalog_only)
+  const soldOut = !catalogOnly && product.stock === 0
   return <article className="product-card">
-    <a className="product-card-image" href={productUrl(product)}>
-      <ProductImage product={product} loading="lazy"/>
+    <a className="product-card-image" href={productUrl(product)} tabIndex={-1} aria-hidden="true">
+      <ProductImage product={product} loading="lazy" decoding="async" />
       {soldOut && <span className="stock-tag">Tükendi</span>}
     </a>
     <div className="product-card-info">
       <div className="product-card-copy">
-        <span className="product-weight">{product.weight} g · {categoryNames[product.category]}</span>
+        <span className="product-weight">{categoryNames[product.category]}{product.weight ? ` · ${product.weight} g` : ''}</span>
         <h3><a href={productUrl(product)}>{product.name}</a></h3>
-        <strong className="product-price">{money(product.price)}</strong>
+        {catalogOnly ? <span className="product-note">Fiyat için bilgi alın</span> : <strong className="product-price">{money(product.price)}</strong>}
       </div>
-      {ordering && <button className="product-add" aria-label={`${product.name} ${product.weight} g sepete ekle`}
-        title="Sepete ekle" type="button" onClick={() => add(product, 1)} disabled={soldOut}><Plus size={21} strokeWidth={1.65} /></button>}
+      {ordering && !catalogOnly && <button className="product-add" aria-label={`${product.name} ${product.weight} g sepete ekle`}
+        title="Sepete ekle" type="button" onClick={() => add(product, 1)} disabled={soldOut}><Plus size={20} strokeWidth={1.65} /></button>}
     </div>
   </article>
 }
 
+const catalogPageSize = 16
+
 function Catalog({ products, settings, add, status, refresh }) {
   const [filter, setFilter] = useState('all')
-  const options = Object.keys(categoryNames).filter(key => products.some(item => item.category === key))
-  const currentFilter = options.includes(filter) ? filter : 'all'
-  const filtered = currentFilter === 'all' ? products : products.filter(p => p.category === currentFilter)
+  const [limit, setLimit] = useState(catalogPageSize)
+  const options = Object.entries(catalogGroups).filter(([, group]) => products.some(item => group.categories.includes(item.category)))
+  const currentGroup = options.find(([id]) => id === filter)?.[1]
+  const filtered = currentGroup ? products.filter(p => currentGroup.categories.includes(p.category)) : products
+
+  function selectFilter(id) {
+    setFilter(id)
+    setLimit(catalogPageSize)
+  }
+
   return <section id="urunler" className="catalog section-space shell" aria-labelledby="catalog-title">
     <div className="section-heading catalog-heading">
-      <div>
-        <p className="eyebrow muted-eyebrow">TAŞ DEĞİRMEN ÜRÜNLERİ</p>
-        <h2 id="catalog-title">Haşhaş ezmelerimiz</h2>
-        <p>Kahvaltıdan haşhaşlı çöreğe, sofranıza yakışan kavanozu seçin.</p>
-      </div>
-      {options.length > 1 && <div className="filters" aria-label="Ürünleri türe göre filtrele">
-        <button type="button" onClick={() => setFilter('all')} aria-pressed={currentFilter === 'all'}>Tümü</button>
-        {options.map(key => <button type="button" onClick={() => setFilter(key)} key={key} aria-pressed={currentFilter === key}>{categoryNames[key]}</button>)}
-      </div>}
+      <h2 id="catalog-title">Tahtalı’nın kileri</h2>
+      <p>Haşhaş ezmesinden köy bulguruna, kahvaltı ve mutfak için seçtiklerimiz.</p>
     </div>
-    {status === 'loading' && <div className="product-grid" aria-label="Ürünler yükleniyor">{[1, 2, 3].map(n => <div className="product-skeleton" key={n} />)}</div>}
+    {options.length > 0 && <div className="catalog-toolbar">
+      <div className="filters" role="group" aria-label="Ürünleri türe göre filtrele">
+        <button type="button" onClick={() => selectFilter('all')} aria-pressed={!currentGroup}>Tümü</button>
+        {options.map(([id, group]) => <button type="button" onClick={() => selectFilter(id)} key={id} aria-pressed={filter === id}>{group.name}</button>)}
+      </div>
+      <span className="catalog-count" role="status">{filtered.length > limit ? `${limit} / ${filtered.length} ürün` : `${filtered.length} ürün`}</span>
+    </div>}
+    {status === 'loading' && <div className="catalog-grid" aria-label="Ürünler yükleniyor">{[1, 2, 3, 4].map(n => <div className="product-skeleton" key={n} />)}</div>}
     {status === 'error' && <div className="empty-panel"><p>Ürünler şu anda yüklenemedi.</p><button type="button" className="button button-outline" onClick={refresh}>Yeniden dene</button></div>}
-    {status === 'ready' && (filtered.length ? <div className="product-grid">{filtered.map(product => <ProductCard product={product}
+    {status === 'ready' && (filtered.length ? <div className="catalog-grid">{filtered.slice(0, limit).map(product => <ProductCard product={product}
       add={add} ordering={settings.orderMode !== 'closed'} key={product.id} />)}</div> : <div className="empty-panel"><p>Şu anda yayında ürün bulunmuyor.</p></div>)}
-    {products.some(p => p.example) && <p className="sample-note">Önizleme kataloğundaki gramaj ve fiyatlar örnektir.</p>}
+    {limit < filtered.length && <div className="catalog-more"><button type="button" className="button button-outline"
+      onClick={() => setLimit(value => value + catalogPageSize)}>Daha fazla ürün göster <ArrowDown size={16} /></button></div>}
+    {filtered.some(p => p.example) && <p className="sample-note">Örnek ürünlerin gramaj ve fiyat bilgileri önizleme amaçlıdır.</p>}
   </section>
 }
 
@@ -147,8 +157,8 @@ function Story({ play, settings }) {
   return <>
     <section className="story-band" id="hikayemiz" aria-labelledby="story-title">
       <div className="shell story-grid">
-        <figure className="story-figure"><img src={image || '/assets/tas-degirmen.webp'} loading="lazy"
-          alt={image ? 'Tahtalı Haşhaşcılık üretim hikâyesinden bir görüntü' : 'Geleneksel taş değirmene tahta kürekle haşhaş tohumu döken eller'} />
+        <figure className="story-figure"><div className="story-image"><img src={image || '/assets/tas-degirmen.webp'} loading="lazy"
+          alt={image ? 'Tahtalı Haşhaşcılık üretim hikâyesinden bir görüntü' : 'Geleneksel taş değirmene tahta kürekle haşhaş tohumu döken eller'} /></div>
           {!image && <figcaption>Geleneksel taş değirmen · Temsili görsel</figcaption>}
         </figure>
         <div className="story-copy">
@@ -230,23 +240,35 @@ function ProductPage({ product, products, settings, add, status }) {
   if (status === 'loading') return <p className="page-loader">Ürün yükleniyor…</p>
   if (status === 'error') return <div className="shell empty-panel product-missing"><h1>Ürün yüklenemedi</h1><a className="button button-outline" href={location.pathname}>Yeniden dene</a></div>
   if (!product) return <div className="shell empty-panel product-missing"><h1>Ürün bulunamadı</h1><a className="button button-outline" href="/#urunler">Ürünlere dön</a></div>
-  const available = product.stock > 0 && settings.orderMode !== 'closed'
-  const related = products.filter(p => p.id !== product.id).slice(0, 3)
+  const catalogOnly = Boolean(product.catalog_only)
+  const available = !catalogOnly && product.stock > 0 && settings.orderMode !== 'closed'
+  const alternatives = products.filter(p => p.id !== product.id)
+  const related = [
+    ...alternatives.filter(p => p.category === product.category),
+    ...alternatives.filter(p => p.category !== product.category),
+  ].slice(0, 3)
   return <div className="shell detail-page">
     <a className="back-link" href="/#urunler"><ArrowLeft size={16} /> Tüm ürünler</a>
     <div className="detail-grid">
       <div className="detail-image"><ProductImage product={product}/></div>
       <div className="detail-copy">
-        <p className="eyebrow muted-eyebrow">{categoryNames[product.category]} · {product.weight} g</p>
+        <p className="eyebrow muted-eyebrow">{categoryNames[product.category]}{product.weight ? ` · ${product.weight} g` : ''}</p>
         <h1>{product.name}</h1>
-        <strong className="detail-price">{money(product.price)}</strong>
+        {!catalogOnly && <strong className="detail-price">{money(product.price)}</strong>}
         <p>{product.description}</p>
         {product.example === 1 && <p className="sample-note">Örnek gramaj ve fiyat.</p>}
-        {available ? <div className="detail-buy">
+        {catalogOnly && <div className="catalog-contact">
+          <p>Fiyat, gramaj ve stok bilgisi için dükkânımızla iletişime geçin.</p>
+          <a className="button button-dark" href={settings.phone ? telLink(settings.phone) : section('iletisim')}><Phone size={17} /> İletişime geç</a>
+        </div>}
+        {!catalogOnly && (available ? <div className="detail-buy">
           <Quantity value={quantity} onChange={setQuantity} maximum={product.stock} label={product.name} />
           <button type="button" className="button button-dark" onClick={() => add(product, quantity)}><ShoppingBag size={19} /> Sepete ekle</button>
-        </div> : <p className="availability">{product.stock ? 'Mağaza şu anda sipariş almıyor.' : 'Bu ürün şu anda tükendi.'}</p>}
-        <dl className="product-spec"><div><dt>İçindekiler</dt><dd>{product.ingredients}</dd></div><div><dt>Net miktar</dt><dd>{product.weight} g</dd></div></dl>
+        </div> : <p className="availability">{product.stock ? 'Mağaza şu anda sipariş almıyor.' : 'Bu ürün şu anda tükendi.'}</p>)}
+        {(product.ingredients || product.weight) && <dl className="product-spec">
+          {product.ingredients && <div><dt>İçindekiler</dt><dd>{product.ingredients}</dd></div>}
+          {product.weight && <div><dt>Net miktar</dt><dd>{product.weight} g</dd></div>}
+        </dl>}
       </div>
     </div>
     {related.length > 0 && <section className="related"><h2>Diğer ürünler</h2><div className="product-grid">{related.map(p => <ProductCard
@@ -258,13 +280,13 @@ function SearchContent({ products }) {
   const [query, setQuery] = useState('')
   const value = term(query)
   const searchable = text => term(text).replaceAll('ı', 'i').normalize('NFD').replace(/\p{Diacritic}/gu, '')
-  const found = products.filter(p => searchable(`${p.name} ${p.weight} ${categoryNames[p.category]}`).includes(searchable(value))).slice(0, 8)
+  const found = products.filter(p => searchable(`${p.name} ${p.weight ?? ''} ${categoryNames[p.category]}`).includes(searchable(value))).slice(0, 8)
   return <div className="search-content">
     <label className="search-field"><Search size={20} /><input data-focus type="search" aria-label="Ürün adı veya gramaj" placeholder="Ürün adı veya gramaj ara" value={query}
       onChange={e => setQuery(e.target.value)} /></label>
     <p className="search-caption" aria-live="polite">{value ? `${found.length} sonuç` : 'Ürünler'}</p>
     {found.length ? found.map(p => <a className="search-result" key={p.id} href={productUrl(p)}>
-      <ProductImage product={p} /><span>{p.name}<small>{p.weight} g · {money(p.price)}</small></span><ArrowRight size={17} />
+      <ProductImage product={p} /><span>{p.name}<small>{p.catalog_only ? categoryNames[p.category] : `${p.weight} g · ${money(p.price)}`}</small></span><ArrowRight size={17} />
     </a>) : <p className="empty-description">Aramanıza uygun ürün bulunamadı.</p>}
   </div>
 }
@@ -349,7 +371,7 @@ export function Storefront() {
     setCartMessage('')
   }
   function add(product, quantity) {
-    if (!product.stock || settings?.orderMode === 'closed') return
+    if (product.catalog_only || !product.stock || settings?.orderMode === 'closed') return
     setCart(prev => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] || 0) + quantity) }))
     setCartMessage((cart[product.id] || 0) + quantity > product.stock ? 'Mevcut stok miktarına ulaştınız.' : 'Ürün sepetinize eklendi.')
     setOverlay('cart')

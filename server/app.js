@@ -3,11 +3,12 @@ import multer from 'multer'
 import { createHash, randomBytes, scrypt as derive, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { hashToken } from './store-core.js'
+import { categoryNames } from '../shared/categories.js'
 
 const scrypt = promisify(derive)
 const sessionCookie = 'tahtali_admin'
 const sessionAge = 7 * 24 * 60 * 60 * 1000
-const categories = new Set(['sari', 'siyah', 'set', 'diger'])
+const categories = new Set(Object.keys(categoryNames))
 const assetFallback = '/assets/ezme-detay.webp'
 
 class InputError extends Error {
@@ -202,17 +203,17 @@ export function createApp(store, {
     res.clearCookie(sessionCookie, cookieOptions(req)).json({ ok: true })
   })
 
-  function productFields(body = {}) {
+  function productFields(body = {}, catalogOnly = false) {
     const category = body.category
     if (!categories.has(category)) throw new InputError('Bir ürün türü seçin.')
     return {
       name: textField(body.name, 'Ürün adı', 100, 2),
       description: textField(body.description, 'Ürün açıklaması', 1600, 4),
-      ingredients: textField(body.ingredients, 'İçindekiler', 400, 1),
+      ingredients: textField(body.ingredients, 'İçindekiler', 400, catalogOnly ? 0 : 1),
       category,
-      weight: wholeNumber(body.weight, 'Gramaj', 1, 100000),
-      price: wholeNumber(body.price, 'Fiyat (kuruş)', 1, 100000000),
-      stock: wholeNumber(body.stock, 'Stok', 0, 1000000),
+      weight: catalogOnly ? 1 : wholeNumber(body.weight, 'Gramaj', 1, 100000),
+      price: catalogOnly ? 1 : wholeNumber(body.price, 'Fiyat (kuruş)', 1, 100000000),
+      stock: catalogOnly ? 0 : wholeNumber(body.stock, 'Stok', 0, 1000000),
       image: mediaLink(body.image, 'Ürün görseli', /^(?:webp|png|jpe?g)$/i) || assetFallback,
       visible: body.visible === true ? 1 : 0,
     }
@@ -243,19 +244,20 @@ export function createApp(store, {
     res.status(201).json({ id })
   })
   app.put('/api/admin/products/:id', adminOnly, (req, res) => {
-    const { name, description, ingredients, category, weight, price, stock, image, visible } = productFields(req.body)
     const markReal = req.body.sampleConfirmed === true ? 1 : 0
     transaction(() => {
-      const product = db.prepare('SELECT example FROM products WHERE id = ? AND archived = 0').get(req.params.id)
+      const product = db.prepare('SELECT example, catalog_only FROM products WHERE id = ? AND archived = 0').get(req.params.id)
       if (!product) throw new InputError('Ürün bulunamadı.', 404)
+      const catalogOnly = product.catalog_only && !markReal ? 1 : 0
+      const { name, description, ingredients, category, weight, price, stock, image, visible } = productFields(req.body, Boolean(catalogOnly))
       if (visible && product.example && !markReal && getSettings().orderMode === 'transfer') {
         throw new InputError('Örnek ürünü yayına almak için gramaj, fiyat ve stok bilgisini doğrulayın.')
       }
       db.prepare(`
         UPDATE products SET name = ?, description = ?, ingredients = ?, category = ?,
-          weight = ?, price = ?, stock = ?, image = ?, visible = ?, example = CASE WHEN ? = 1 THEN 0 ELSE example END
+          weight = ?, price = ?, stock = ?, image = ?, visible = ?, catalog_only = ?, example = CASE WHEN ? = 1 THEN 0 ELSE example END
         WHERE id = ?
-      `).run(name, description, ingredients, category, weight, price, stock, image, visible, markReal, req.params.id)
+      `).run(name, description, ingredients, category, weight, price, stock, image, visible, catalogOnly, markReal, req.params.id)
     })
     res.json({ ok: true })
   })
@@ -374,7 +376,7 @@ export function createApp(store, {
         if (received.has(productId)) throw new InputError('Sepette tekrarlanan ürün var.')
         received.add(productId)
         const product = db.prepare(`
-          SELECT id, name, weight, price, stock, example FROM products WHERE id = ? AND visible = 1 AND archived = 0
+          SELECT id, name, weight, price, stock, example FROM products WHERE id = ? AND visible = 1 AND archived = 0 AND catalog_only = 0
         `).get(productId)
         if (!product || (!demo && product.example) || product.stock < quantity) {
           throw new InputError('Bir ürünün stok durumu değişti. Lütfen sepetinizi yenileyin.', 409)
@@ -445,11 +447,11 @@ export function createApp(store, {
     const slug = req.path.startsWith('/urun/') ? req.path.split('/')[2] : ''
     const product = slug && getProducts().find(item => item.slug === slug)
     const pageTitle = product
-      ? `${product.name} ${product.weight} g | Tahtalı Haşhaşcılık`
+      ? `${product.name}${product.weight ? ` ${product.weight} g` : ''} | Tahtalı Haşhaşcılık`
       : req.path.startsWith('/admin')
         ? 'Yönetim Paneli | Tahtalı Haşhaşcılık'
         : req.path.startsWith('/siparis') ? 'Sipariş | Tahtalı Haşhaşcılık' : 'Tahtalı Haşhaşcılık | Uşak Taş Değirmen Haşhaş Ezmesi'
-    const description = product?.description || 'Uşak’ta 22 yıldır geleneksel taş değirmende öğütülen katkısız haşhaş ezmesini keşfedin.'
+    const description = product?.description || 'Uşak’ta taş değirmende öğüttüğümüz haşhaş ezmelerini, kendi üretimimiz tahini, hamur işi tohumlarını ve kiler ürünlerini keşfedin.'
     const tags = [
       `<title>${escapeHtml(pageTitle)}</title>`,
       `<meta name="description" content="${escapeHtml(description)}">`,
@@ -457,7 +459,7 @@ export function createApp(store, {
       `<meta property="og:description" content="${escapeHtml(description)}">`,
     ]
     if (publicOrigin) {
-      const shareImage = product?.image || getSettings().heroImage || '/assets/tahtali-hero.webp'
+      const shareImage = product?.image || getSettings().heroImage || '/assets/kiler-hero.webp'
       tags.push(`<meta property="og:image" content="${escapeHtml(new URL(shareImage, publicOrigin).href)}">`)
       tags.push(`<link rel="canonical" href="${escapeHtml(publicOrigin + req.path)}">`)
     }

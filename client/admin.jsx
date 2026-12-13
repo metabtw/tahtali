@@ -88,7 +88,9 @@ function ProductEditor({ product, onClose, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const [confirmCatalog, setConfirmCatalog] = useState(false)
   const form = product || blank
+  const needsSaleDetails = !product?.catalog_only || confirmCatalog
 
   async function uploadImage(event) {
     const file = event.target.files[0]
@@ -123,14 +125,16 @@ function ProductEditor({ product, onClose, onSaved }) {
 
   return <Dialog title={product ? 'Ürünü düzenle' : 'Yeni ürün ekle'} onClose={onClose} variant="admin-editor">
     <form className="admin-dialog-form" onSubmit={save}>
+      {Boolean(product?.catalog_only) && <label className="check-label"><input type="checkbox" name="sampleConfirmed"
+        checked={confirmCatalog} onChange={event => setConfirmCatalog(event.target.checked)} /><span>Gramajı, fiyatı, stoğu ve içeriği girerek ürünü satışa aç</span></label>}
       <div className="form-grid">
         <Field label="Ürün adı" wide><input name="name" defaultValue={form.name} required minLength={2} maxLength={100} /></Field>
         <Field label="Kategori"><select name="category" defaultValue={form.category}>{Object.entries(categoryNames).map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select></Field>
-        <Field label="Gramaj (g)"><input type="number" name="weight" defaultValue={form.weight} min="1" max="100000" step="1" required /></Field>
-        <Field label="Fiyat (TL)"><input type="number" name="price" defaultValue={form.price === '' ? '' : form.price / 100} min=".01" max="1000000" step=".01" required /></Field>
-        <Field label="Stok (adet)"><input type="number" name="stock" defaultValue={form.stock} min="0" max="1000000" step="1" required /></Field>
+        <Field label="Gramaj (g)"><input type="number" name="weight" defaultValue={form.weight ?? ''} min="1" max="100000" step="1" required={needsSaleDetails} disabled={!needsSaleDetails} /></Field>
+        <Field label="Fiyat (TL)"><input type="number" name="price" defaultValue={form.price ? form.price / 100 : ''} min=".01" max="1000000" step=".01" required={needsSaleDetails} disabled={!needsSaleDetails} /></Field>
+        <Field label="Stok (adet)"><input type="number" name="stock" defaultValue={product?.catalog_only ? '' : form.stock} min="0" max="1000000" step="1" required={needsSaleDetails} disabled={!needsSaleDetails} /></Field>
         <Field label="Açıklama" wide><textarea name="description" rows="3" defaultValue={form.description} minLength={4} maxLength={1600} required /></Field>
-        <Field label="İçindekiler" wide><input name="ingredients" defaultValue={form.ingredients} maxLength={400} required /></Field>
+        <Field label="İçindekiler" wide><input name="ingredients" defaultValue={form.ingredients} maxLength={400} required={needsSaleDetails} /></Field>
       </div>
       <div className="image-editor">
         <div className="image-preview">
@@ -170,7 +174,7 @@ function DeleteProduct({ product, onClose, onSaved }) {
   }
   return <Dialog title="Ürünü sil" onClose={onClose}>
     <div className="admin-dialog-form">
-      <p><strong>{product.name} · {product.weight} g</strong> mağazadan kaldırılsın mı?</p>
+      <p><strong>{product.name}{product.weight ? ` · ${product.weight} g` : ''}</strong> mağazadan kaldırılsın mı?</p>
       <Feedback>{error}</Feedback>
       <div className="dialog-actions">
         <button className="button button-outline" type="button" onClick={onClose}>Vazgeç</button>
@@ -182,7 +186,7 @@ function DeleteProduct({ product, onClose, onSaved }) {
 
 function Products({ products, edit, remove, create }) {
   const [query, setQuery] = useState('')
-  const filtered = products.filter(product => term(`${product.name} ${product.weight} ${categoryNames[product.category]}`).includes(term(query)))
+  const filtered = products.filter(product => term(`${product.name} ${product.weight ?? ''} ${categoryNames[product.category]}`).includes(term(query)))
   return <section className="admin-panel">
     <div className="admin-panel-head">
       <div><h2>Ürünler</h2><p>Mağazadaki ürünleri, fiyatları ve stokları düzenleyin.</p></div>
@@ -194,13 +198,13 @@ function Products({ products, edit, remove, create }) {
       <thead><tr><th>Ürün</th><th>Fiyat</th><th>Stok</th><th>Durum</th><th><span className="screen-reader">İşlemler</span></th></tr></thead>
       <tbody>{filtered.map(product => <tr key={product.id}>
         <td><div className="admin-product-cell"><ProductImage product={product} /><div><strong>{product.name}</strong>
-          <small>{product.weight} g · {categoryNames[product.category]}{product.example === 1 ? ' · Örnek ürün' : ''}</small></div></div></td>
-        <td data-label="Fiyat">{money(product.price)}</td><td data-label="Stok">{product.stock}</td>
-        <td data-label="Durum"><span className={`admin-status ${product.visible ? 'status-live' : ''}`}>{product.visible ? 'Yayında' : 'Gizli'}</span></td>
+          <small>{product.weight ? `${product.weight} g · ` : ''}{categoryNames[product.category]}{product.example === 1 ? ' · Örnek ürün' : ''}</small></div></div></td>
+        <td data-label="Fiyat">{product.catalog_only ? '—' : money(product.price)}</td><td data-label="Stok">{product.catalog_only ? '—' : product.stock}</td>
+        <td data-label="Durum"><span className={`admin-status ${product.visible ? 'status-live' : ''}`}>{product.visible ? (product.catalog_only ? 'Katalogda' : 'Yayında') : 'Gizli'}</span></td>
         <td><div className="table-actions">
-          {Boolean(product.visible) && <a className="icon-button" href={productUrl(product)} aria-label={`${product.name} ${product.weight} g ürünü göster`} title="Mağazada gör"><ArrowUpRight size={17} /></a>}
-          <button className="icon-button" type="button" title="Düzenle" aria-label={`${product.name} ${product.weight} g düzenle`} onClick={() => edit(product)}><Pencil size={17} /></button>
-          <button className="icon-button danger-icon" type="button" title="Sil" aria-label={`${product.name} ${product.weight} g sil`} onClick={() => remove(product)}><Trash2 size={17} /></button>
+          {Boolean(product.visible) && <a className="icon-button" href={productUrl(product)} aria-label={`${product.name}${product.weight ? ` ${product.weight} g` : ''} ürünü göster`} title="Mağazada gör"><ArrowUpRight size={17} /></a>}
+          <button className="icon-button" type="button" title="Düzenle" aria-label={`${product.name}${product.weight ? ` ${product.weight} g` : ''} düzenle`} onClick={() => edit(product)}><Pencil size={17} /></button>
+          <button className="icon-button danger-icon" type="button" title="Sil" aria-label={`${product.name}${product.weight ? ` ${product.weight} g` : ''} sil`} onClick={() => remove(product)}><Trash2 size={17} /></button>
         </div></td>
       </tr>)}</tbody>
     </table></div> : <div className="admin-empty"><Package size={33} strokeWidth={1.3} /><p>{query ? 'Aramanıza uygun ürün bulunamadı.' : 'Henüz ürün eklenmedi.'}</p></div>}

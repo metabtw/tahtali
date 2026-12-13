@@ -1,7 +1,7 @@
 import React, { cloneElement, useEffect, useId, useRef } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 
-export const categoryNames = { sari: 'Sarı Haşhaş', siyah: 'Siyah Haşhaş', set: 'Setler', diger: 'Diğer' }
+export { categoryNames } from '../shared/categories.js'
 const currency = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' })
 export const money = cents => currency.format(cents / 100)
 export const productUrl = product => `/urun/${product.slug}`
@@ -85,7 +85,7 @@ export function Quantity({ value, onChange, maximum, label, removable = false })
 }
 
 export function ProductImage({ product, ...props }) {
-  return <img src={product.image} alt={`${product.name}, ${product.weight} g`}
+  return <img src={product.image} alt={product.weight ? `${product.name}, ${product.weight} g` : product.name}
     onError={e => {
       if (e.currentTarget.getAttribute('src') !== '/assets/ezme-detay.webp') e.currentTarget.src = '/assets/ezme-detay.webp'
     }} {...props} />
